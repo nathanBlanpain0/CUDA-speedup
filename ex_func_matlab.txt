@@ -1,0 +1,36 @@
+SNRdB_range = [0;2;4;6;8;10]
+
+H = sqrt(0.5)*(single(randn(M,K))+1i*single(randn(M,K)));
+y = single(x+sqrt(N0)*n);
+N0 = single(K*symbol_energy*10^(-SNRdB_range(k)/10));  (33.6)
+K = 8
+
+function [idxhat,bithat] = CG_MMSE_detector(H,y,K,symbols,input_bits,N0)
+
+% A = H'*H + N0 * I  (MMSE matrix)
+A = single(H'*H + N0*eye(K,'single'));
+b = single(H'*y);
+
+% Conjugate Gradient to solve A x = b
+max_iter = 20;      % you can tune this
+tol      = 1e-4;    % you can tune this
+
+x = zeros(K,1,'single');   % initial guess
+r = b - A*x;
+p = r;
+rsold = r'*r;
+
+for it = 1:max_iter
+    Ap = A*p;
+    alpha = rsold / (p'*Ap);
+    x = x + alpha*p;
+    r = r - alpha*Ap;
+    rsnew = r'*r;
+    if sqrt(rsnew) < tol
+        break;
+    end
+    p = r + (rsnew/rsold)*p;
+    rsold = rsnew;
+end
+
+xhat = x;
