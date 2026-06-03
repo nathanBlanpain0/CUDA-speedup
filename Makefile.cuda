@@ -1,0 +1,62 @@
+# CUDA-accelerated MMSE Detection
+# Makefile for compiling CPU and GPU versions
+
+CC = gcc
+NVCC = nvcc
+CFLAGS = -Wall -O2 -lm
+NVCCFLAGS = -arch=sm_70 -O2
+CUDA_PATH = /usr/local/cuda
+
+# Include paths
+INCLUDES = -I$(CUDA_PATH)/include -I.
+
+# Library paths and libraries
+LDFLAGS = -L$(CUDA_PATH)/lib64 -lcudart -lcublas -lm
+
+# Source files
+CPU_SOURCES = complex_mat.c mat_input_read.c mimo.c
+GPU_SOURCES = complex_mat.c mat_input_read.c mimo.c mimo_cuda.cu
+MAIN_CPU = main.c
+MAIN_GPU = main_cuda.cu
+
+# Object files
+CPU_OBJS = $(CPU_SOURCES:.c=.o)
+GPU_OBJS = $(CPU_SOURCES:.c=.o) mimo_cuda.o
+
+# Targets
+all: mimo_cpu mimo_gpu
+
+# CPU version
+mimo_cpu: $(CPU_OBJS) main.o
+	$(CC) -o $@ $^ $(LDFLAGS) $(CFLAGS)
+
+main.o: $(MAIN_CPU)
+	$(CC) -c $< $(CFLAGS)
+
+# GPU version
+mimo_gpu: $(GPU_OBJS) main_cuda.o
+	$(NVCC) -o $@ $^ $(LDFLAGS) $(NVCCFLAGS)
+
+main_cuda.o: $(MAIN_GPU)
+	$(NVCC) -c $< $(INCLUDES) $(NVCCFLAGS)
+
+mimo_cuda.o: mimo_cuda.cu mimo_cuda.h
+	$(NVCC) -c $< $(INCLUDES) $(NVCCFLAGS)
+
+# Generic compile rules for .c files
+%.o: %.c
+	$(CC) -c $< $(CFLAGS)
+
+# Clean
+clean:
+	rm -f *.o mimo_cpu mimo_gpu
+
+# Run CPU version
+run_cpu: mimo_cpu
+	./mimo_cpu
+
+# Run GPU version
+run_gpu: mimo_gpu
+	./mimo_gpu
+
+.PHONY: all clean run_cpu run_gpu
